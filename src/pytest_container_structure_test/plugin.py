@@ -7,8 +7,8 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
 import tempfile
+import tomllib
 from dataclasses import dataclass
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -18,11 +18,6 @@ from typing import cast
 import pytest
 import yaml
 from typing_extensions import override
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib  # type: ignore[import-not-found,unused-ignore]
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -108,7 +103,7 @@ class _ResolvedRun:
 
     def describe(self) -> str:
         parts = [f"image: {self.image}"]
-        if self.spec.platform:
+        if bool(self.spec.platform):
             parts.append(f"platform: {self.spec.platform}")
         return ", ".join(parts)
 
@@ -149,7 +144,7 @@ class UnsetEnvironmentVariableError(Exception):
 def _expand_env_vars(value: str) -> str:
     def replace(match: re.Match[str]) -> str:
         variable = match.group(1) or match.group(2)
-        default = match.group(3)
+        default = cast("str | None", match.group(3))
         resolved = os.environ.get(variable, "")
         if resolved:
             return resolved
@@ -202,7 +197,7 @@ def _parse_report(text: str) -> object:
 
 def _binary_path() -> str:
     configured = os.environ.get(BINARY_ENV_VAR)
-    if configured:
+    if bool(configured):
         return configured
     binary = shutil.which("container-structure-test")
     if binary is None:
@@ -352,7 +347,7 @@ def _pyproject_suite_specs(config: pytest.Config) -> list[RunSpec]:
     if pyproject is None:
         return []
     with open(pyproject, "rb") as file:
-        data: dict[str, object] = tomllib.load(file)
+        data = cast("dict[str, object]", tomllib.load(file))
     tool = data.get("tool")
     table_obj = cast("dict[str, object]", tool).get(TOOL_TABLE) if isinstance(tool, dict) else None
     if table_obj is None:
@@ -431,7 +426,7 @@ def pytest_configure(config: pytest.Config) -> None:
 
 def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> pytest.Collector | None:
     specs = _config_mapping(parent.config).get(file_path.resolve())
-    if not specs:
+    if specs is None:
         return None
     return ContainerStructureTestFile.from_parent(  # pyright: ignore[reportUnknownMemberType]
         parent, path=file_path, specs=specs
@@ -442,9 +437,9 @@ def pytest_collect_file(file_path: Path, parent: pytest.Collector) -> pytest.Col
 _LABEL_DIMENSIONS: tuple[Callable[[_ResolvedRun], str | None], ...] = (
     lambda run: run.image,
     lambda run: run.spec.platform,
-    lambda run: f"driver={run.spec.driver}" if run.spec.driver else None,
+    lambda run: f"driver={run.spec.driver}" if run.spec.driver is not None else None,
     lambda run: "pull" if run.spec.pull else None,
-    lambda run: f"metadata={os.path.basename(run.metadata)}" if run.metadata else None,
+    lambda run: f"metadata={os.path.basename(run.metadata)}" if run.metadata is not None else None,
     lambda run: " ".join(run.extra_args) if run.extra_args else None,
 )
 
@@ -601,13 +596,13 @@ class ContainerStructureTestFile(pytest.File):
             "--test-report",
             report_path,
         ]
-        if run.spec.platform:
+        if bool(run.spec.platform):
             command += ["--platform", run.spec.platform]
         if run.spec.pull:
             command.append("--pull")
-        if run.spec.driver:
+        if run.spec.driver is not None:
             command += ["--driver", run.spec.driver]
-        if run.metadata:
+        if run.metadata is not None:
             command += ["--metadata", run.metadata]
         command += list(run.extra_args)
         return command

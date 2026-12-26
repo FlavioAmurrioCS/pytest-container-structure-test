@@ -1,72 +1,36 @@
 #:schema https://www.schemastore.org/pyproject.json
+
 [build-system]
-requires = ["hatchling", "hatch-vcs"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
 
 [project]
 name = "pytest-container-structure-test"
-dynamic = ["version"]
+version = "0.0.3"
 description = "Run container-structure-test from pytest!"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
-keywords = []
-authors = [
-  { name = "Flavio Amurrio", email = "25621374+FlavioAmurrioCS@users.noreply.github.com" },
-]
+keywords = ["container-structure-test", "docker", "pytest", "pytest-plugin"]
+authors = [{ name = "Flavio Amurrio", email = "25621374+FlavioAmurrioCS@users.noreply.github.com" }]
 classifiers = [
   "Development Status :: 4 - Beta",
+  "Framework :: Pytest",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
+  "Typing :: Typed",
 ]
 dependencies = [
   "pytest>=7",
   "pyyaml>=6",
-  "tomli ; python_version < '3.11'",
   "typing-extensions>=4.4",
 ]
-
-[project.optional-dependencies]
-
-[dependency-groups]
-dev = [
-  { include-group = "test" },
-  { include-group = "types" },
-]
-test = [
-  "pytest",
-  "pytest-cov",
-  "tomli ; python_version < '3.11'",
-  "container-structure-test>=1.19.1",
-]
-types = [
-  { include-group = "test" },
-  "mypy",
-  "types-PyYAML",
-  "typing-extensions",
-]
-type-checkers = [
-  { include-group = "types" },
-  "basedpyright",
-  "pyrefly",
-  "pyright[nodejs]",
-  "ty",
-  "zuban",
-]
-docs = [
-  "zensical",
-]
-
-[project.urls]
-Documentation = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test#readme"
-Issues = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test/issues"
-Source = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test"
 
 [project.scripts]
 pytest-container-structure-test = "pytest_container_structure_test.__main__:main"
@@ -74,89 +38,89 @@ pytest-container-structure-test = "pytest_container_structure_test.__main__:main
 [project.entry-points.pytest11]
 container_structure_test = "pytest_container_structure_test.plugin"
 
-###############################################################################
-# region: hatch
-###############################################################################
-[tool.hatch.version]
-source = "vcs"
-
-[tool.hatch.build.hooks.vcs]
-version-file = "src/pytest_container_structure_test/_version.py"
-
-[tool.hatch.envs.hatch-test]
-dependency-groups = [
-  "test",
+[dependency-groups]
+dev = [
+  { include-group = "test" },
+  { include-group = "types" },
+  { include-group = "lint" },
+]
+test = [
+  "pytest",
+  "pytest-cov",
+  "container-structure-test>=1.19.1",
+]
+types = [
+  "ty>=1.5.0",
+  "pyrefly>=1.5.3",
+  "types-PyYAML",
+  { include-group = "test" },
+]
+lint = [
+  "pre-commit>=4.5.0",
+  "ruff>=0.17.8",
 ]
 
-[tool.hatch.envs.types]
-dependency-groups = [
-  "types",
-]
+[project.urls]
+Documentation = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test#readme"
+Changelog = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test/blob/main/CHANGELOG.md"
+Issues = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test/issues"
+Source = "https://github.com/FlavioAmurrioCS/pytest-container-structure-test"
 
-[tool.hatch.envs.types.scripts]
-check = "mypy --install-types --non-interactive {args:src/pytest_container_structure_test tests}"
-
-[[tool.hatch.envs.hatch-test.matrix]]
-python = [
-  "3.10",
-  "3.11",
-  "3.12",
-  "3.13",
-  "3.14",
-]
-###############################################################################
-# endregion: hatch
-###############################################################################
-
-###############################################################################
+################################################################################
 # region: pytest
-###############################################################################
-[tool.pytest.ini_options]
-container_structure_tests = [
-  "container-structure-test.yaml=ubuntu:24.04",
-]
+################################################################################
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+# strict: strict_config, strict_markers, strict_parametrization_ids, strict_xfail
+strict = true
+# pytest loads installed plugins before coverage starts, so this project's own plugin would look
+# untested. The tests load it in their own pytest runs instead.
+addopts = ["-ra", "--cov", "-p", "no:container_structure_test"]
+################################################################################
+# endregion: pytest
+################################################################################
 
+################################################################################
+# region: container-structure-test
+################################################################################
+# `mise run test:containers` runs these against real images.
 [[tool.pytest-container-structure-test.suites]]
 configs = ["container-structure-test.yaml"]
 image = "ubuntu:24.04"
 platforms = ["linux/amd64", "linux/arm64"]
 pull = true
-###############################################################################
-# endregion: pytest
-###############################################################################
+################################################################################
+# endregion: container-structure-test
+################################################################################
 
-###############################################################################
+################################################################################
 # region: coverage
-###############################################################################
+################################################################################
 [tool.coverage.run]
 source_pkgs = ["pytest_container_structure_test", "tests"]
 branch = true
 parallel = true
-omit = [
-  "**/_version.py",
-  "**/__main__.py",
-]
+omit = []
 
 [tool.coverage.paths]
-pytest_container_structure_test = ["src/pytest_container_structure_test"]
-tests = ["tests"]
+pytest_container_structure_test = ["src/pytest_container_structure_test", "*/src/pytest_container_structure_test"]
+tests = ["tests", "*/tests"]
 
 [tool.coverage.report]
+show_missing = true
 exclude_lines = [
   "no cov",
   "if __name__ == .__main__.:",
   "if TYPE_CHECKING:",
 ]
-###############################################################################
+################################################################################
 # endregion: coverage
-###############################################################################
+################################################################################
 
-###############################################################################
+################################################################################
 # region: ruff
-###############################################################################
-[tool.hatch.envs.hatch-static-analysis]
-config-path = "none"
-
+################################################################################
 [tool.ruff.lint.isort]
 force-single-line = true
 
@@ -169,13 +133,14 @@ select = [
 ]
 ignore = [
   "COM812",  # missing-trailing-comma
-  "D",       # pydocstyle
+  "CPY001",  # missing-copyright
+  "D",  # pydocstyle
   "ERA001",  # commented-out-code
   "EXE003",  # shebang-missing-python
   "ISC001",  # single-line-implicit-string-concatenation
-  "PTH",     # flake8-use-pathlib
-  "T20",     # flake8-print
-  "PLC0415", # import-outside-top-level
+  "PTH",  # flake8-use-pathlib
+  "T20",  # flake8-print
+  "PLC0415",  # import-outside-top-level
 ]
 
 [tool.ruff.format]
@@ -184,40 +149,29 @@ docstring-code-line-length = 100
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = [
-  "S101",
+  "PLR2004",  # magic-value-comparison
+  "S101",  # assert
 ]
-###############################################################################
+################################################################################
 # endregion: ruff
-###############################################################################
+################################################################################
 
-###############################################################################
+################################################################################
 # region: type-checkers
-###############################################################################
-[tool.mypy]
-# https://mypy.readthedocs.io/en/stable/config_file.html
-strict = true
-
-[tool.zuban]
-# https://docs.zubanls.com/en/latest/usage.html#configuration
-mode = "default"
-strict = true
-
-[tool.pyright]
-# https://github.com/microsoft/pyright/blob/main/docs/configuration.md
-typeCheckingMode = "strict"
-reportUnusedImport = false
-
-# [tool.basedpyright]
-# # https://docs.basedpyright.com/latest/configuration/config-files/
-# typeCheckingMode = "all"
-
+################################################################################
 [tool.pyrefly]
 # https://pyrefly.org/en/docs/configuration/
 preset = "strict"
 
+[tool.pyrefly.errors]
+# typing.override needs Python 3.12.
+missing-override-decorator = false
+
 [tool.ty.rules]
 # https://docs.astral.sh/ty/reference/configuration/
 all = "error"
-###############################################################################
+# typing.override needs Python 3.12.
+missing-override-decorator = "ignore"
+################################################################################
 # endregion: type-checkers
-###############################################################################
+################################################################################

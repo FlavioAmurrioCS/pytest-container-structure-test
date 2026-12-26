@@ -1,0 +1,6 @@
+# pytest-container-structure-test Change Log
+
+## v0.0.3 - 2026-07-27
+
+Releases up to v0.0.3 came before this changelog. Their notes are on the
+[GitHub releases page](https://github.com/FlavioAmurrioCS/pytest-container-structure-test/releases).

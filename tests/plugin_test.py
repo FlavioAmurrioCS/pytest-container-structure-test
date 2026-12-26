@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 import pytest
@@ -108,6 +109,11 @@ def fake_binary(pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch) -> P
     script = pytester.path / "fake-container-structure-test.py"
     script.write_text(FAKE_BINARY_SOURCE, encoding="utf-8")
     script.chmod(0o755)
+    if sys.platform == "win32":
+        # Windows can't run a script by its shebang.
+        wrapper = script.with_suffix(".cmd")
+        wrapper.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
+        script = wrapper
     monkeypatch.setenv(BINARY_ENV_VAR, str(script))
     args_file = pytester.path / "captured-args.json"
     monkeypatch.setenv("CST_FAKE_ARGS", str(args_file))
