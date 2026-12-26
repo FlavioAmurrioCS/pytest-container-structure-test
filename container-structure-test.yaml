@@ -2,11 +2,11 @@
 ---
 schemaVersion: 2.0.0
 commandTests:
-  - name: "Check bash"
-    command: "which"
-    args: ["bash"]
-    expectedOutput: ["/bin/bash"]
-  - name: "Check env"
-    command: "which"
-    args: ["env"]
-    expectedOutput: ["/usr/bin/env"]
+  - name: Check bash
+    command: which
+    args: [bash]
+    expectedOutput: [/bin/bash]
+  - name: Check env
+    command: which
+    args: [env]
+    expectedOutput: [/usr/bin/env]

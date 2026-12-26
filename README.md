@@ -2,11 +2,11 @@
 
 [![PyPI - Version](https://img.shields.io/pypi/v/pytest-container-structure-test.svg)](https://pypi.org/project/pytest-container-structure-test)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/pytest-container-structure-test.svg)](https://pypi.org/project/pytest-container-structure-test)
-[![pre-commit.ci status](https://results.pre-commit.ci/badge/github/FlavioAmurrioCS/pytest-container-structure-test/main.svg)](https://results.pre-commit.ci/latest/github/FlavioAmurrioCS/pytest-container-structure-test/main)
 
------
-
-Run [container-structure-test](https://github.com/GoogleContainerTools/container-structure-test) configs from pytest, with every test in your YAML config reported as an individual pytest test — right alongside your regular Python tests.
+A pytest plugin that runs
+[container-structure-test](https://github.com/GoogleContainerTools/container-structure-test)
+configs. Each test in your YAML config becomes its own pytest test, next to your
+Python tests.
 
 ```console
 $ pytest -v
@@ -16,32 +16,33 @@ structure.yaml::file-existence:app-dir PASSED                [ 75%]
 test_app.py::test_healthcheck PASSED                         [100%]
 ```
 
-## Table of Contents
+## Install
 
-- [Installation](#installation)
-- [Usage](#usage)
-- [Test matrix: multiple images, configs, and platforms](#test-matrix-multiple-images-configs-and-platforms)
-- [Computing image values in Python](#computing-image-values-in-python)
-- [How it works](#how-it-works)
-- [License](#license)
-
-## Installation
-
-```console
+```sh
 pip install pytest-container-structure-test
 ```
 
-The plugin invokes the `container-structure-test` binary from your `PATH`. Any install route works:
+It needs Python 3.11 or newer. Version 0.0.3 is the last one that runs on Python
+3.10.
 
-- [upstream releases / brew](https://github.com/GoogleContainerTools/container-structure-test#installation) (e.g. `brew install container-structure-test`)
-- `pip install container-structure-test` — the [PyPI wheel](https://pypi.org/project/container-structure-test/) that ships the binary as a console script in your environment
-- or point `PYTEST_CONTAINER_STRUCTURE_TEST_BINARY` at a specific binary
+The plugin runs the `container-structure-test` binary from your `PATH`. You can
+install it in any of these ways:
 
-A running Docker daemon is required to execute the tests (not to collect them).
+- Run `pip install container-structure-test`. The
+  [PyPI wheel](https://pypi.org/project/container-structure-test/) puts the
+  binary in your environment.
+- Use Homebrew or a release, as the
+  [upstream instructions](https://github.com/GoogleContainerTools/container-structure-test#installation)
+  describe.
+- Set `PYTEST_CONTAINER_STRUCTURE_TEST_BINARY` to the path of a binary.
+
+You need a running Docker daemon to run the tests, but not to collect them.
 
 ## Usage
 
-Declare your config files and the image each one targets in one place, using the `container_structure_tests` ini option (in `pyproject.toml`, `pytest.ini`, `tox.ini`, or `setup.cfg`). Each entry has the form `<path/to/config.yaml>=<image>`:
+List your config files and the image for each one in the
+`container_structure_tests` option of your pytest configuration. Each entry has
+the form `<path/to/config.yaml>=<image>`:
 
 ```toml
 # pyproject.toml
@@ -53,16 +54,20 @@ container_structure_tests = [
 ]
 ```
 
-Paths are relative to the pytest rootdir and must live under a directory pytest collects (typically `tests/`).
+Paths are relative to the pytest root directory, and must be in a directory that
+pytest collects, such as `tests/`.
 
-The image value supports environment-variable expansion, so the image name or tag can come from CI:
+The image can use environment variables, so its name or tag can come from CI:
 
-- `$VAR` or `${VAR}` — expands from the environment; referencing an unset variable is a collection error.
-- `${VAR:-default}` — uses `default` when `VAR` is unset or empty, so runs work locally without exports.
+- `$VAR` or `${VAR}` uses the variable. An unset variable is a collection error.
+- `${VAR:-default}` uses `default` when `VAR` is unset or empty, so local runs
+  work without it.
 
-Values are expanded when the config file is collected, so a `conftest.py` can compute them first — see [Computing image values in Python](#computing-image-values-in-python).
+The plugin expands them when it collects the config file, so a `conftest.py` can
+set them first. See
+[Compute image values in Python](#compute-image-values-in-python).
 
-Write your config files exactly as `container-structure-test` expects — nothing custom:
+Write the config files as `container-structure-test` expects them:
 
 ```yaml
 # tests/structure/web.yaml
@@ -70,7 +75,7 @@ schemaVersion: 2.0.0
 commandTests:
   - name: gunicorn-installed
     command: gunicorn
-    args: ["--version"]
+    args: [--version]
 fileExistenceTests:
   - name: app-dir
     path: /app
@@ -79,7 +84,10 @@ metadataTest:
   exposedPorts: ["8000"]
 ```
 
-Then just run pytest. Every entry in `commandTests`, `fileExistenceTests`, `fileContentTests`, and `licenseTests` — plus the `metadataTest` block — becomes its own pytest test with its own pass/fail, and failures include the errors, stdout, and stderr reported by the tool:
+Then run pytest. Every entry in `commandTests`, `fileExistenceTests`,
+`fileContentTests` and `licenseTests` becomes a pytest test, and so does the
+`metadataTest` block. A failure shows the errors, stdout and stderr that the tool
+reported:
 
 ```console
 $ pytest -v tests/
@@ -94,9 +102,10 @@ File Existence Test: app-dir: FAIL
 error: Expected file /app to exist but it does not
 ```
 
-## Test matrix: multiple images, configs, and platforms
+## Test several images, configs and platforms
 
-When one image per config isn't enough — you want the same config against several images or architectures, or you need other `container-structure-test test` flags — declare **suites** in a plugin-owned table in `pyproject.toml`:
+Use suites to run one config against several images or platforms, or to pass
+other `container-structure-test test` flags. Declare them in `pyproject.toml`:
 
 ```toml
 [[tool.pytest-container-structure-test.suites]]
@@ -112,7 +121,9 @@ driver     = "docker"
 extra_args = ["--save"]
 ```
 
-Each suite expands to the cross product **configs × images × platforms**, and every combination is one `container-structure-test` invocation. When a config file runs in more than one combination, the differing dimensions show up as a suffix on each test's node ID:
+Each suite runs every combination of its configs, images and platforms. Each
+combination runs `container-structure-test` once. When a config file runs in more
+than one combination, the test names end with the values that differ:
 
 ```console
 tests/structure/web.yaml::command:gunicorn-installed[linux/amd64] PASSED
@@ -120,45 +131,56 @@ tests/structure/web.yaml::command:gunicorn-installed[linux/arm64] PASSED
 tests/structure/db.yaml::command:psql-installed[myorg/db:edge] FAILED
 ```
 
-Fields per suite:
+| Field | Flag | Notes |
+| --- | --- | --- |
+| `config` or `configs` | `--config` | Required. Paths are relative to the root directory |
+| `image` or `images` | `--image` | Required. Expands environment variables |
+| `platform` or `platforms` | `--platform` | The default is the host's platform |
+| `pull` | `--pull` | `true` or `false` |
+| `driver` | `--driver` | Such as `docker`, `tar` or `host` |
+| `metadata` | `--metadata` | Path relative to the root directory. Expands environment variables |
+| `extra_args` | Any other flag | Such as `["--save", "--runtime", "runsc"]`. Expands environment variables |
 
-| Field | Maps to | Notes |
-|---|---|---|
-| `config` / `configs` | `--config` | one required; paths relative to rootdir |
-| `image` / `images` | `--image` | one required; env-var expansion applies |
-| `platform` / `platforms` | `--platform` | optional; omitted → host default |
-| `pull` | `--pull` | boolean |
-| `driver` | `--driver` | e.g. `docker`, `tar`, `host` |
-| `metadata` | `--metadata` | path relative to rootdir; env-var expansion applies |
-| `extra_args` | passed verbatim | any other flag, e.g. `["--save", "--runtime", "runsc"]` |
-
-Unknown keys are rejected with a clear error (typo protection). `extra_args` may not include the flags the plugin itself manages (`--config`, `--image`, `--platform`, `--output`, `--test-report`, `--no-color`, `--quiet`) — overriding those would break result mapping.
+An unknown field is an error. `extra_args` can't include the flags that the
+plugin sets itself: `--config`, `--image`, `--platform`, `--output`,
+`--test-report`, `--no-color` and `--quiet`.
 
 > [!NOTE]
-> With the classic Docker image store, a tag holds **one** platform at a time — pulling `linux/amd64` replaces a local `linux/arm64` image under the same tag. When testing multiple platforms, set `pull = true` so each run fetches its own variant, and enable Docker's containerd image store if you want multi-platform tags cached side by side.
+> With the classic Docker image store, a tag has one platform at a time. Pulling
+> `linux/amd64` replaces a local `linux/arm64` image with the same tag. To test
+> several platforms, set `pull = true` so each run gets its own image. To keep
+> them all, turn on Docker's `containerd` image store.
 
-The simple `container_structure_tests` ini option keeps working and can be combined with suites; each of its entries is just a suite of one config, one image, and default flags.
+You can use suites and `container_structure_tests` together. An entry in
+`container_structure_tests` is the same as a suite with one config, one image and
+the default flags.
 
-### Pipeline overrides
+### Change the runs from the command line
 
-The config declares the full intended matrix; command-line flags adjust it per invocation, so the same config works locally and in CI:
+Declare every combination in the config, and use flags to change them for one
+run:
 
 ```console
 # arch-limited pipeline runner with a fresh image cache:
 pytest --cst-platform=linux/amd64 --cst-pull
 
-# local run right after `docker build` — don't let a registry pull clobber the local tag:
+# local run right after `docker build`, without replacing the local tag:
 pytest --cst-no-pull
 ```
 
-- `--cst-platform PLATFORM` (repeatable) overrides the platform of **every** configured run, collapsing any declared platform matrix to the given value(s); runs that declared no platform get it injected.
-- `--cst-pull` / `--cst-no-pull` force pulling on or off for every run (mutually exclusive; default is whatever each suite configured).
+- `--cst-platform PLATFORM` replaces the platforms of every run, including runs
+  that don't declare one. Repeat it for more than one platform.
+- `--cst-pull` and `--cst-no-pull` turn pulling on or off for every run. You
+  can't use both. Without them, each suite's own setting applies.
 
-Flags apply to all configured runs. A repo can bake defaults with `addopts` in `[tool.pytest.ini_options]`. To see the exact binary invocations for debugging, run with `--log-cli-level=DEBUG`.
+To set defaults for a repository, add them to pytest's `addopts`. To see the
+commands that the plugin runs, use `--log-cli-level=DEBUG`.
 
-## Computing image values in Python
+## Compute image values in Python
 
-Sometimes the image can't be written as a literal or a plain `${VAR}` — the digest lives in a build-output file, the tag is a registry env var joined to a `VERSION` file, or the value has to be pulled out of some JSON. Compute it in a `conftest.py`, export it to the environment, and reference it like any other variable:
+A `conftest.py` can compute an image that a plain `${VAR}` can't express, such as
+one with a digest from a build file. Set it as an environment variable, then use
+it like any other:
 
 ```python
 # conftest.py  (at the pytest rootdir)
@@ -179,28 +201,34 @@ image     = "${APP_IMAGE}"
 platforms = ["linux/amd64", "linux/arm64"]
 ```
 
-The same works with the ini option: `container_structure_tests = ["tests/structure/app.yaml=${APP_IMAGE}"]`.
+It works the same in `container_structure_tests`, as in
+`["tests/structure/app.yaml=${APP_IMAGE}"]`.
 
-This works because the plugin resolves image strings while it collects each config file — after every conftest has been imported and after all `pytest_configure` hooks have run. Module-level code and a `pytest_configure` in the same conftest are both fine.
+The plugin expands variables after pytest imports the `conftest.py` files and
+runs every `pytest_configure` hook, so you can set them in either place.
 
 > [!IMPORTANT]
-> The `conftest.py` must be one pytest loads before collection starts: the rootdir `conftest.py`, one on the path to the arguments you pass on the command line, or one inside a `test*` directory next to them. A `conftest.py` buried deeper in the tree is imported lazily *during* collection, which may be too late. `--noconftest` skips them entirely.
+> Use a `conftest.py` that pytest loads before it collects tests. That is one in
+> the root directory, on the path to the arguments you pass, or in a `test*`
+> directory next to them. pytest can import one deeper in the tree too late.
+> `--noconftest` skips them all.
 
-Limits worth knowing:
+There are some limits:
 
-- Every value round-trips through the environment as a string.
-- The *shape* of the matrix stays static in TOML. Each image can be dynamic, but you can't generate a variable-length list of them — for N images, declare N placeholders: `images = ["${IMG_A}", "${IMG_B}"]`.
-- Referencing an unset variable is a collection error; use `${VAR:-default}` for a fallback.
-- Config *paths* are never expanded — only `image`, `metadata`, and `extra_args`.
+- Environment variables are strings, so every value is too.
+- You can't compute how many images there are. For two images, declare two
+  variables: `images = ["${IMG_A}", "${IMG_B}"]`.
+- Only `image`, `metadata` and `extra_args` expand variables. Config paths don't.
 
 ## How it works
 
-- Collection only parses the YAML — `pytest --collect-only` never touches Docker.
-- Environment variables in `image`, `metadata`, and `extra_args` are expanded when the config file is collected — after conftest files load — so a `conftest.py` can set them.
-- At run time, the binary is invoked **once per config × image × platform combination** and each collected test looks up its own result from that run's JSON report, so N tests in one config cost one image run per combination.
-- If the binary itself fails (Docker daemon down, image missing), every test in that config fails with the captured stderr.
-- The binary is resolved from `PATH`; set `PYTEST_CONTAINER_STRUCTURE_TEST_BINARY` to use a specific `container-structure-test` binary instead.
+- Collecting tests only parses the YAML, so `pytest --collect-only` doesn't use
+  Docker.
+- The binary runs once for each combination of config, image and platform. Each
+  test finds its own result in that run's JSON report.
+- If the binary itself fails, every test in that config fails with its stderr.
+  This happens when the Docker daemon is down or the image is missing.
 
 ## License
 
-`pytest-container-structure-test` is distributed under the terms of the [MIT](https://spdx.org/licenses/MIT.html) license.
+[MIT](LICENSE)

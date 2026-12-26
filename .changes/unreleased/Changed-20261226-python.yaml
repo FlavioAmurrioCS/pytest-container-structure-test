@@ -1,0 +1,4 @@
+---
+kind: Changed
+body: "`pytest-container-structure-test` now requires Python 3.11 or newer. Users on Python 3.10 can stay on v0.0.3."
+time: 2026-12-26T03:15:00.000000Z
