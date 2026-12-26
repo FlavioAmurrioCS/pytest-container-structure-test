@@ -75,9 +75,10 @@ minversion = "9.0"
 testpaths = ["tests"]
 # strict: strict_config, strict_markers, strict_parametrization_ids, strict_xfail
 strict = true
+# --cov takes a file name that comes right after it as its value, so it goes first.
 # pytest loads installed plugins before coverage starts, so this project's own plugin would look
 # untested. The tests load it in their own pytest runs instead.
-addopts = ["-ra", "--cov", "-p", "no:container_structure_test"]
+addopts = ["--cov", "-ra", "-p", "no:container_structure_test"]
 ################################################################################
 # endregion: pytest
 ################################################################################
