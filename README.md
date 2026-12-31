@@ -1,5 +1,6 @@
 # pytest-container-structure-test
 
+[![Tests](https://github.com/FlavioAmurrioCS/pytest-container-structure-test/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/FlavioAmurrioCS/pytest-container-structure-test/actions/workflows/main.yaml?query=branch%3Amain)
 [![PyPI - Version](https://img.shields.io/pypi/v/pytest-container-structure-test.svg)](https://pypi.org/project/pytest-container-structure-test)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/pytest-container-structure-test.svg)](https://pypi.org/project/pytest-container-structure-test)
 
